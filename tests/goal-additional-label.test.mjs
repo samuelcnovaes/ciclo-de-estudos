@@ -20,3 +20,8 @@ test('priority virtual stage carries label into calendar and timer without chang
  const stage=ctx.dailyPriorityVirtualStage({id:'p',subjectId:'ti',activity:'Questões',mode:'questions',target:10,estimate:1800,additionalLabel:'Banco de dados e IA'},'2026-11-30');
  assert.equal(stage.additionalLabel,'Banco de dados e IA');assert.equal(stage.content,'Questões');assert.equal(stage.target,1800);
 });
+test('priority topic has its own highlighted block and escapes user text',()=>{
+ const ctx={esc:v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')};
+ runInNewContext(extract('function dailyPriorityLabelMarkup(','function dailyPriorityCardMarkup('),ctx);
+ const markup=ctx.dailyPriorityLabelMarkup({additionalLabel:'<IA & dados>'});assert.match(markup,/class="daily-priority-focus"/);assert.match(markup,/<strong>&lt;IA &amp; dados&gt;<\/strong>/);assert.equal(ctx.dailyPriorityLabelMarkup({}), '');
+});
