@@ -14,5 +14,9 @@ function renew(state,now=new Date()){
  for(const stage of questions){stage.weeklyQuestionSince=week;stage.done=(state.history||[]).filter(record=>record.kind==='study'&&record.countPlan&&record.stageId===stage.id&&record.subjectId===stage.subjectId&&(record.roundId===state.roundId||stage.carriedHistoryIds?.includes(record.id))&&(!record.planningId||record.planningId===state.activePlanningId)&&counts(record,stage)).reduce((sum,record)=>sum+Math.max(0,Number(stage.mode==='task'?record.units:record.seconds)||0),0);delete stage.curriculumCompletedOn;}
  state.stages=[...questions,...stages.filter(stage=>!isQuestion(stage))];state.planner.weeklyQuestionLastWeek=week;state.dailyPlan=null;return true;
 }
-root.CicloWeeklyQuestions={weekKey,isQuestion,counts,renew};
+function summary(state,date,now=new Date()){
+ const week=weekKey(date+'T12:00:00'),current=weekKey(now),records=(state.history||[]).filter(r=>r.kind==='study'&&r.countPlan&&weekKey(r.date)===week&&(!r.planningId||r.planningId===state.activePlanningId));
+ return (state.stages||[]).filter(isQuestion).map(stage=>{let done=records.filter(r=>r.stageId===stage.id&&r.subjectId===stage.subjectId).reduce((sum,r)=>sum+Math.max(0,Number(stage.mode==='task'?r.units:r.seconds)||0),0);if(stage.weeklyQuestionSince===week)done=stage.done;if(week===current&&stage.mode!=='task'&&state.session?.stageId===stage.id)done+=Math.max(0,Number(state.session.elapsed)||0);return {stage,done,remaining:Math.max(0,stage.target-done),completed:done>=stage.target};});
+}
+root.CicloWeeklyQuestions={weekKey,isQuestion,counts,renew,summary};
 })(globalThis);
