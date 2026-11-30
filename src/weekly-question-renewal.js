@@ -6,13 +6,12 @@ function weekKey(value=new Date()){const date=new Date(value);if(!Number.isFinit
 const isQuestion=stage=>key(stage?.content)==='questoes'||stage?.curriculum?.phase==='questions'||key(stage?.unit)==='questoes';
 function primaryStages(stages){const seen=new Set();return (stages||[]).filter(stage=>{if(!isQuestion(stage)||seen.has(stage.subjectId))return false;seen.add(stage.subjectId);return true;});}
 function orderedStages(stages){const first=primaryStages(stages),ids=new Set(first.map(stage=>stage.id));return [...first,...(stages||[]).filter(stage=>!ids.has(stage.id))];}
-function needsSync(state,now=new Date()){if(state.planner?.weeklyQuestionRenewal!==true||state.session)return false;const week=weekKey(now);if(!state.planner.weeklyQuestionLastWeek||week>state.planner.weeklyQuestionLastWeek)return true;const first=primaryStages(state.stages);return first.some((stage,index)=>stage.weeklyQuestionSince!==week||state.stages[index]?.id!==stage.id);}
+function needsSync(state,now=new Date()){if(state.planner?.weeklyQuestionRenewal!==true)return false;const week=weekKey(now);if(!state.planner.weeklyQuestionLastWeek||week>state.planner.weeklyQuestionLastWeek)return true;const first=primaryStages(state.stages);return first.some((stage,index)=>stage.weeklyQuestionSince!==week||state.stages[index]?.id!==stage.id);}
 function promote(state){const ordered=orderedStages(state.stages);if(ordered.every((stage,index)=>stage.id===state.stages[index]?.id))return false;state.stages=ordered;state.dailyPlan=null;return true;}
 function counts(record,stage){if(!stage?.weeklyQuestionSince)return true;const date=new Date(record?.date);if(!Number.isFinite(date.getTime()))return false;return weekKey(date)>=stage.weeklyQuestionSince;}
 function renew(state,now=new Date()){
  if(state.planner?.weeklyQuestionRenewal!==true)return false;
  const week=weekKey(now);if(!week)return false;
- if(state.session)return false;
  if(state.planner.weeklyQuestionLastWeek&&week<state.planner.weeklyQuestionLastWeek)return promote(state);
  const stages=state.stages||[],questions=primaryStages(stages).filter(stage=>stage.weeklyQuestionSince!==week);
  if(!questions.length&&state.planner.weeklyQuestionLastWeek===week)return promote(state);
