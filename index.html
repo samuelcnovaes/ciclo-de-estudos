@@ -2219,6 +2219,19 @@ const renderBeforeWeeklyQuestions=render;render=function(){syncWeeklyQuestions()
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&syncWeeklyQuestions())render();});setInterval(()=>{if(!document.hidden&&syncWeeklyQuestions())render();},60000);
 
 const renderBeforePriorityCache=render;render=function(){const previous=dailyPriorityRenderCache;dailyPriorityRenderCache=new Map();try{return renderBeforePriorityCache();}finally{dailyPriorityRenderCache=previous;}};
+// Keep started, unfinished stages visible even when the daily projection moves them.
+const projectBeforeUnfinishedCalendar=projectCycle;
+projectCycle=function(end){
+ const output=projectBeforeUnfinishedCalendar(end),today=dayKey(new Date());
+ if(dayKey(end)<today)return output;
+ const pending=state.stages.filter(stage=>!stage.transientRoundId&&(!taskMode()||isTask(stage))&&live(stage)>0&&live(stage)<stage.target);
+ if(!pending.length)return output;
+ const blocks=output[today]||[],shown=new Set(blocks.filter(block=>!block.round).map(block=>block.stageId));
+ const missing=pending.filter(stage=>!shown.has(stage.id));if(!missing.length)return output;
+ let cursor=blocks.reduce((latest,block)=>Math.max(latest,block.end||0),(Number(state.planner.startTime?.split(':')[0])||0)*3600+(Number(state.planner.startTime?.split(':')[1])||0)*60);
+ for(const stage of missing){const task=isTask(stage),remaining=Math.max(0,stage.target-live(stage));blocks.push({stageId:stage.id,name:stageName(stage),color:subject(stage.subjectId)?.color||'#315fb3',start:cursor,end:cursor+(task?0:remaining),seconds:task?0:remaining,units:task?remaining:0,unit:stage.unit||'tarefas',mode:task?'task':'time',partial:false,round:0,unfinished:true});cursor+=task?0:remaining;}
+ output[today]=blocks;return output;
+};
 // Floating daily total lives outside page content, so navigation cannot remove it.
 let floatingTodaySaved=0,floatingTodayDay='';
 function floatingTodayElapsed(){return state.session&&!sessionStage(state.session)?.unassigned?Math.max(0,Number(state.session.elapsed)||0):0;}
