@@ -17,6 +17,7 @@ test('daily badge persists across navigation and updates elapsed without double 
  state.session.elapsed=65;ctx.paintTimerTick();assert.equal(badge.lastElementChild.textContent,'01:01:05');assert.equal(reads,1);
  ctx.render();assert.equal(ctx.document.getElementById('floatingToday'),badge);
  saved+=65;state.session=null;ctx.render();assert.equal(badge.lastElementChild.textContent,'01:01:05');
+ for(const [total,level] of [[10799,'low'],[10800,'medium'],[14400,'medium'],[14401,'high']]){saved=total;ctx.refreshFloatingToday();assert.equal(badge.dataset.level,level);}
  day='tomorrow';saved=0;ctx.paintFloatingToday();assert.equal(badge.lastElementChild.textContent,'00:00:00');
  state.session={elapsed:100,unassigned:true};
  // Real aggregator excludes unassigned sessions; emulate that result.
@@ -24,6 +25,6 @@ test('daily badge persists across navigation and updates elapsed without double 
 });
 test('floating badge remains fixed and is hidden for login, loading and print',()=>{
  const css=html.split('<style id="floating-today-style">')[1].split('</style>')[0];
- assert.match(css,/position:fixed/);assert.match(css,/body\.login-required/);assert.match(css,/@media print/);assert.match(css,/#dock:not\(\[hidden\]\)/);
+ assert.match(css,/position:fixed/);assert.match(css,/body\.login-required/);assert.match(css,/@media print/);assert.match(css,/right:max\(24px/);assert.match(css,/top:34vh/);
 });
 test('inline scripts parse',()=>{for(const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)){if(match[1].trim()&&!match[0].includes('application/json'))new vm.Script(match[1]);}});
