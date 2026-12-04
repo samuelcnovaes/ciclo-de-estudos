@@ -8,9 +8,12 @@ const block=html.split('// Floating daily total lives outside page content, so n
 test('daily badge persists across navigation and updates elapsed without double counting saved time',()=>{
  const dom=new JSDOM('<body><main id="content"></main></body>');let saved=3600;let day='today';let reads=0;
  const state={session:{elapsed:60}};
- const ctx={document:dom.window.document,window:dom.window,state,Date,Math,String,setInterval:()=>{},sessionStage:s=>s,dayKey:()=>day,homeSharedStudyTotals:()=>{reads++;return {daily:saved+(state.session?.elapsed||0)};},render:()=>dom.window.document.querySelector('main').replaceChildren(),paintTimerTick:()=>{}};
+ const ctx={MutationObserver:dom.window.MutationObserver,document:dom.window.document,window:dom.window,state,Date,Math,String,setInterval:()=>{},sessionStage:s=>s,dayKey:()=>day,homeSharedStudyTotals:()=>{reads++;return {daily:saved+(state.session?.elapsed||0)};},render:()=>dom.window.document.querySelector('main').replaceChildren(),paintTimerTick:()=>{}};
  vm.createContext(ctx);vm.runInContext(block,ctx);ctx.render();
- const badge=ctx.document.getElementById('floatingToday');assert.equal(badge.lastElementChild.textContent,'01:01:00');
+ const badge=ctx.document.getElementById('floatingToday');
+ const focus=ctx.document.createElement('dialog');ctx.document.body.appendChild(focus);focus.setAttribute('open','');ctx.paintFloatingToday();assert.equal(badge.parentElement,focus);assert.equal(badge.style.position,'');
+ const record=ctx.document.createElement('dialog');ctx.document.body.appendChild(record);record.setAttribute('open','');ctx.paintFloatingToday();assert.equal(badge.parentElement,record);record.removeAttribute('open');ctx.paintFloatingToday();assert.equal(badge.parentElement,focus);focus.removeAttribute('open');ctx.paintFloatingToday();assert.equal(badge.parentElement,ctx.document.body);
+ assert.equal(badge.lastElementChild.textContent,'01:01:00');
  state.session.elapsed=65;ctx.paintTimerTick();assert.equal(badge.lastElementChild.textContent,'01:01:05');assert.equal(reads,1);
  ctx.render();assert.equal(ctx.document.getElementById('floatingToday'),badge);
  saved+=65;state.session=null;ctx.render();assert.equal(badge.lastElementChild.textContent,'01:01:05');
