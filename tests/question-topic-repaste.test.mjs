@@ -1,3 +1,4 @@
+import {JSDOM} from 'jsdom';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -23,4 +24,14 @@ test('deleted notebook and exam changes are rejected without recreating a destin
 test('normal import remains editable after closing a notebook edit',()=>{const t=setup();t.importer.open('a','CESGRANRIO');t.importer.dialog.close();t.importer.open();assert.equal(t.$('questionTopicImportSubject').disabled,false);assert.equal(t.$('questionTopicImportCourse').readOnly,false);assert.equal(t.$('questionTopicImportCourse').value,'TEC — Tópicos por incidência');assert.equal(t.$('questionTopicImportSave').textContent,'Importar tópicos');assert.equal(t.$('questionTopicImportUrl').value,'');});
 test('invalid paste disables saving and cannot alter existing topics',()=>{const t=setup();t.importer.open('a','CESGRANRIO');t.paste('Sem quantidade e incidência');assert.equal(t.$('questionTopicImportSave').disabled,true);const before=JSON.stringify(t.state);t.submit();assert.equal(JSON.stringify(t.state),before);});
 
-test('notebook action escapes the destination and offers an edit button in both notebook views',()=>{const a=source.indexOf('function questionTopicEditButton('),b=source.indexOf('  function questionTree(',a);const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),markup=new Function('esc',source.slice(a,b)+';return questionTopicEditButton("a","Curso <TEC>");')(esc);assert.match(markup,/data-question-course-topics=/);assert.match(markup,/Editar tópicos/);assert.match(markup,/&lt;TEC&gt;/);assert.equal((source.match(/questionTopicEditButton\(subjectId,course\)/g)||[]).length,3);});
+test('notebook action escapes the destination and offers an edit button in both notebook views',()=>{const a=source.indexOf('function questionTopicEditButton('),b=source.indexOf('  function questionTree(',a);const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),markup=new Function('esc',source.slice(a,b)+';return questionTopicEditButton("a","Curso <TEC>");')(esc);assert.match(markup,/data-question-course-edit=/);assert.match(markup,/Editar caderno/);assert.match(markup,/&lt;TEC&gt;/);assert.equal((source.match(/questionTopicEditButton\(subjectId,course\)/g)||[]).length,3);});
+
+test('unified notebook editor offers material and topics for the selected notebook',()=>{
+ const dom=new JSDOM('<button data-question-course-edit></button>'),d=dom.window.document;dom.window.HTMLDialogElement.prototype.showModal=function(){this.open=true;};dom.window.HTMLDialogElement.prototype.close=function(){this.open=false;};
+ const start=source.indexOf('  const questionEditDialog='),end=source.indexOf('  function questionTopicEditButton(',start),state={activeExamId:'exam'};
+ new Function('document','notebooks','S','$',source.slice(start,end))(d,()=>[{subjectId:'a',course:'TEC <curso>'}],()=>state,id=>d.getElementById(id));
+ d.querySelector('button').dataset.questionCourseEdit=JSON.stringify(['a','TEC <curso>']);d.querySelector('button').click();
+ assert.equal(d.getElementById('questionCourseEditDialog').open,true);assert.equal(d.getElementById('questionCourseEditName').textContent,'TEC <curso>');
+ assert.deepEqual(JSON.parse(d.getElementById('questionCourseEditMaterial').dataset.questionCourseRename),['a','TEC <curso>']);assert.deepEqual(JSON.parse(d.getElementById('questionCourseEditTopics').dataset.questionCourseTopics),['a','TEC <curso>']);
+ d.getElementById('questionCourseEditTopics').click();assert.equal(d.getElementById('questionCourseEditDialog').open,false);dom.window.close();
+});
