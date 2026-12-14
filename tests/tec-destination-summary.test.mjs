@@ -37,3 +37,13 @@ test('session and notebook statistics recalculate percentages after edits and re
  t.change(0,'correct','0');t.change(0,'wrong','0');assert.match(host.querySelector('.tec-save-stats').textContent,/0 questões/);assert.match(host.querySelector('.tec-save-stats').textContent,/— de aproveitamento/);
  }finally{t.w.close();}
 });
+test('destination links scroll to the corresponding row and focus its binding field',async()=>{
+ const t=setup([event('1','Direito Tributário','Tributos',30,'123'),event('2','Auditoria','Riscos',90,'456')]);try{
+ assert.equal((await t.open()).ok,true);const cards=t.w.document.querySelectorAll('.tec-batch-row');let scrolled=null;
+ for(const card of cards)card.scrollIntoView=()=>{scrolled=card;};
+ const click=index=>t.summary().querySelector('[data-tec-destination-row="'+index+'"]').click();
+ click(1);assert.equal(scrolled,cards[1]);assert.equal(t.w.document.activeElement,cards[1].querySelector('[data-tec-field="notebook"]'));assert.equal(t.w.location.hash,'');
+ t.change(1,'subject','__new__');assert.equal(t.summary().dataset.unlinkedCount,'1');assert.equal(cards[1].classList.contains('tec-destination-missing'),true);click(1);assert.equal(t.w.document.activeElement,cards[1].querySelector('[data-tec-field="subject"]'));
+ t.change(1,'subject','b');t.change(1,'notebook','b1');assert.equal(t.summary().dataset.unlinkedCount,'0');assert.equal(cards[1].classList.contains('tec-destination-missing'),false);click(0);assert.equal(scrolled,cards[0]);
+ }finally{t.w.close();}
+});
