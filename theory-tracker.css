@@ -261,3 +261,5 @@ body[data-theme] #content.home-dashboard .dc-today button.dc-review-shortcut:hov
 .question-course-controls button[data-question-course-start]:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:700px){.question-course-controls{top:4px;padding:9px;gap:8px}}
 @media print{.question-course-controls{position:static;box-shadow:none}}
+
+.question-course-controls .question-toolbar-open{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:8px 12px;box-sizing:border-box;border:1px solid var(--line,#cbd8e8);border-radius:9px;background:var(--surface-soft,#edf3fc);color:var(--green,#2859a1);font-size:13px;font-weight:700;line-height:1.4;text-decoration:none;white-space:nowrap}.question-course-controls .question-toolbar-open:hover{filter:brightness(.95)}.question-course-controls .question-toolbar-open:focus-visible{outline:3px solid #65a2ea;outline-offset:3px}
