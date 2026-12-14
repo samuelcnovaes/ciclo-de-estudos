@@ -27,3 +27,13 @@ test('mixed-material summary names all destinations and saving uses those same n
  t.w.document.getElementById('tecBatchForm').dispatchEvent(new t.w.Event('submit',{cancelable:true}));assert.equal(t.state().history.length,3);assert.deepEqual(t.state().history.map(h=>h.questionNotebookId),['a1','a2','b1']);assert.equal(t.state().history.reduce((n,h)=>n+h.seconds,0),90);
  }finally{t.w.close();}
 });
+test('session and notebook statistics recalculate percentages after edits and regrouping',async()=>{
+ const t=setup([event('1','Direito Tributário','Tributos',30,'123'),event('2','Auditoria','Riscos',90,'456')]);try{
+ assert.equal((await t.open()).ok,true);
+ t.change(0,'correct','3');t.change(0,'wrong','1');t.change(1,'correct','1');t.change(1,'wrong','1');
+ const host=t.summary(),session=host.querySelector('.tec-save-stats');assert.match(session.textContent,/6 questões/);assert.match(session.textContent,/4 acertos · 66,7%/);assert.match(session.textContent,/2 erros · 33,3%/);
+ const books=host.querySelectorAll('li .tec-save-stats');assert.match(books[0].textContent,/75% de aproveitamento/);assert.match(books[1].textContent,/50% de aproveitamento/);
+ t.change(1,'correct','0');t.change(1,'wrong','0');assert.match(host.querySelectorAll('li .tec-save-stats')[1].textContent,/— de aproveitamento/);assert.doesNotMatch(host.textContent,/NaN|Infinity/);
+ t.change(0,'correct','0');t.change(0,'wrong','0');assert.match(host.querySelector('.tec-save-stats').textContent,/0 questões/);assert.match(host.querySelector('.tec-save-stats').textContent,/— de aproveitamento/);
+ }finally{t.w.close();}
+});
