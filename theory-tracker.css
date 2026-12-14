@@ -252,3 +252,12 @@ body[data-theme] #content.home-dashboard .dc-today button.dc-review-shortcut:hov
 .stats-review-suggestions > label select {
   min-width: 0;
 }
+
+/* Keep notebook ordering and actions available while reading its topics. */
+.question-course-controls{position:sticky;top:8px;z-index:15;background:var(--surface,#fff);padding:12px;border:1px solid var(--line,#d7e0ec);border-radius:10px;box-shadow:0 4px 14px #172b4512}
+.question-course-controls button[data-question-course-start]{background:#16834e;color:#fff;border-color:#16834e;font-weight:700}
+.question-course-controls button[data-question-course-start]:hover:not(:disabled){background:#10663c;border-color:#10663c}
+.question-course-controls button[data-question-course-start]:focus-visible{outline:3px solid #65c99a;outline-offset:3px}
+.question-course-controls button[data-question-course-start]:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:700px){.question-course-controls{top:4px;padding:9px;gap:8px}}
+@media print{.question-course-controls{position:static;box-shadow:none}}
