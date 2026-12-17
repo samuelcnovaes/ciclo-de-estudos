@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
-const code=html.split('// Keep started, unfinished stages visible even when the daily projection moves them.')[1].split('// Floating daily total')[0];
+const code=html.split('// Keep started, unfinished stages visible even when the daily projection moves them.')[1].split('// Rebase today')[0];
 function setup(stages,projection={}){const state={stages,planner:{startTime:'08:00'}};const c={state,Date,Math,Number,Set,dayKey:d=>d.toISOString().slice(0,10),live:s=>s.done,taskMode:()=>false,isTask:s=>s.mode==='task',stageName:s=>s.id,subject:()=>({color:'#123456'}),projectCycle:()=>structuredClone(projection)};vm.createContext(c);vm.runInContext(code,c);return c;}
 const today=new Date().toISOString().slice(0,10),end=new Date(today+'T23:59:59');
 test('partially finished stages remain today even when projection has no daily capacity',()=>{const c=setup([{id:'portugues',target:3300,done:2200},{id:'estatistica',target:4200,done:3100}]);const blocks=c.projectCycle(end)[today];assert.equal(blocks.length,2);assert.equal(blocks[0].seconds,1100);assert.equal(blocks[1].seconds,1100);assert.equal(blocks[0].round,0);});
