@@ -263,3 +263,14 @@ body[data-theme] #content.home-dashboard .dc-today button.dc-review-shortcut:hov
 @media print{.question-course-controls{position:static;box-shadow:none}}
 
 .question-course-controls .question-toolbar-open{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:8px 12px;box-sizing:border-box;border:1px solid var(--line,#cbd8e8);border-radius:9px;background:var(--surface-soft,#edf3fc);color:var(--green,#2859a1);font-size:13px;font-weight:700;line-height:1.4;text-decoration:none;white-space:nowrap}.question-course-controls .question-toolbar-open:hover{filter:brightness(.95)}.question-course-controls .question-toolbar-open:focus-visible{outline:3px solid #65a2ea;outline-offset:3px}
+
+/* Ordering and pending-error reminder share one sticky stack per notebook. */
+.question-course-sticky{position:sticky;top:8px;z-index:15;display:grid;gap:8px;margin:4px 18px 12px}
+.question-control .question-course-sticky{margin:0 0 14px 30px}
+.question-course-sticky .question-course-controls,.question-control .question-course-sticky .question-course-controls{position:static;margin:0}
+.question-pending-error-notice{display:grid;gap:4px;padding:12px 16px;border:1px solid #66131b;border-radius:10px;background:#841f2b;color:#fff;box-shadow:0 4px 14px #54121c24}
+.question-pending-error-notice strong{color:#fff;font-size:15px;line-height:1.4}
+.question-pending-error-notice span{color:#fff;font-size:14px;line-height:1.5}
+.question-pending-error-notice b{font-weight:800;color:#fff}
+@media(max-width:700px){.question-course-sticky{top:4px;margin:4px 10px 12px}.question-control .question-course-sticky{margin-left:0}.question-pending-error-notice{padding:10px 12px}.question-pending-error-notice strong{font-size:14px}.question-pending-error-notice span{font-size:13px}}
+@media print{.question-course-sticky{position:static}}
