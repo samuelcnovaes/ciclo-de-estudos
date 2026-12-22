@@ -248,6 +248,7 @@
   document.addEventListener('click',event=>{const button=event.target.closest('[data-question-course-delete]');if(!button)return;event.preventDefault();const [subjectId,course]=JSON.parse(button.dataset.questionCourseDelete),count=notebooks().filter(b=>b.subjectId===subjectId&&(b.course||'Cadernos de questões')===course).length;if(!count||!confirm('Excluir o caderno “'+course+'” e seus '+count+' tópicos / itens do controle de Questões? O histórico de estudos e as estatísticas do histórico serão preservados.'))return;try{deleteQuestionCourse(subjectId,course);render();api.toast('Caderno excluído. Histórico de estudos preservado.');}catch(cause){api.toast(cause.message);}});
   function questionCourseErrorNotice(subjectId,course){
    if(errorReviewForCourse(subjectId,course))return '';
+   if(!questionErrorAlerts().some(alert=>alert.subjectId===subjectId))return '';
    const ids=new Set(notebooks().filter(book=>book.subjectId===subjectId&&(book.course||'Cadernos de questões')===course).map(book=>book.id));
    const balance=questionPendingErrors(subjectId,course),pending=balance?.pending??questionMaterialTotals(subjectId,course,ids).wrong;
    if(!pending)return '';
