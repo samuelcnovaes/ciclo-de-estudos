@@ -1,5 +1,15 @@
 // IndexedDB outbox survives reloads without the small localStorage quota.
 function cloudDurableStore(){let opening;function db(){if(!globalThis.indexedDB)return Promise.reject(Error('Armazenamento persistente indisponível.'));return opening??=new Promise((resolve,reject)=>{const r=indexedDB.open('study-cloud-outbox',1);r.onupgradeneeded=()=>r.result.createObjectStore('accounts');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}return{async read(key){const d=await db();return new Promise((resolve,reject)=>{const t=d.transaction('accounts','readonly'),r=t.objectStore('accounts').get(key);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});},async write(key,value){const d=await db();return new Promise((resolve,reject)=>{const t=d.transaction('accounts','readwrite');t.objectStore('accounts').put(value,key);t.oncomplete=()=>resolve();t.onerror=()=>reject(t.error);t.onabort=()=>reject(t.error||Error('Não foi possível preservar as alterações.'));});}};}
+// Persist authentication independently of the much larger study snapshots.
+function cloudAuthStorage(options={}){
+ const disk=options.durable||cloudDurableStore(),local=()=>options.local||localStorage;
+ function readLocal(key){try{return {readable:true,value:local().getItem(key)}}catch{return {readable:false,value:null}}}
+ async function write(key,value){let localSaved=false;try{if(value===null)local().removeItem(key);else local().setItem(key,value);localSaved=true}catch{}
+  const snapshot=readLocal(key);let durableSaved=false;try{await disk.write('auth:'+key,{value,localValue:snapshot.value});durableSaved=true}catch{}
+  if(!localSaved&&!durableSaved)throw Error('O navegador não conseguiu manter sua sessão. O armazenamento está indisponível. Seus estudos não foram apagados.');
+ }
+ const storage={async getItem(key){const snapshot=readLocal(key);let stored;try{stored=await disk.read('auth:'+key)}catch{}if(stored&&Object.prototype.hasOwnProperty.call(stored,'value')){if(snapshot.readable&&snapshot.value!==stored.localValue)return snapshot.value;return stored.value;}return snapshot.value;},setItem:(key,value)=>write(key,value),async removeItem(key){await write(key,null);if(await storage.getItem(key)!==null)throw Error('Não foi possível encerrar a sessão no armazenamento do navegador. Tente novamente.');}};return storage;
+}
 function cloudStateJSON(state){const full=JSON.stringify(state);if(full.length<1800000)return full;const active=state.exams?.find(e=>e.id===state.activeExamId),planData=new Set();for(const workspace of [state,...(state.exams||[]).filter(e=>e!==active).map(e=>e.data)]){const data=workspace?.plannings?.find(p=>p.id===workspace.activePlanningId)?.data;if(data)planData.add(data)}return JSON.stringify(state,function(key,value){if(key==='data'&&this===active)return {_activeExamRoot:true};if(key==='stages'&&planData.has(this))return {_activePlanStages:true};return value})}
 function cloudHydrateState(data){if(!data||typeof data!=='object')return data;function hydratePlan(workspace){const plan=workspace.plannings?.find(p=>p.id===workspace.activePlanningId);if(plan?.data?.stages?._activePlanStages)plan.data.stages=structuredClone(workspace.stages||[])}hydratePlan(data);for(const exam of data.exams||[]){if(exam.data?._activeExamRoot){const root={};for(const [key,value]of Object.entries(data))if(!['exams','activeExamId','ui','syncRecovery'].includes(key))root[key]=structuredClone(value);root.examUi={setupStarted:data.ui?.setupStarted,setupGoalsComplete:data.ui?.setupGoalsComplete};exam.data=root}hydratePlan(exam.data)}return data}
 
@@ -15,13 +25,13 @@ function cloudErrorText(error){
 }
 window.CicloCloud={
  async prepare(account){
-  const recoveryRequested=location.hash.includes('type=recovery');
+  const recoveryRequested=location.hash.includes('type=recovery'),authStorage=cloudAuthStorage(),authStorageKey='ciclo-cloud-auth:'+account.id;
   const client=CicloSupabase.createClient('https://hksxuvnevztwnyfbuftx.supabase.co','sb_publishable_MhGqEKd7AWRC2ICCUViylw_VKh8fzjk',{
-   auth:{storageKey:'ciclo-cloud-auth:'+account.id,detectSessionInUrl:true},global:{fetch:(url,options={})=>fetch(url,{...options,signal:options.signal||AbortSignal.timeout(45000)})}
+   auth:{storageKey:authStorageKey,storage:authStorage,persistSession:true,detectSessionInUrl:true},global:{fetch:(url,options={})=>fetch(url,{...options,signal:options.signal||AbortSignal.timeout(45000)})}
   });
   const {data,error}=await client.auth.getSession();
   const session=data?.session;
-  const cloud={client,user:session?.user||null,account,mode:'local',error:null,recovery:recoveryRequested};
+  const cloud={client,user:session?.user||null,account,mode:'local',error:null,recovery:recoveryRequested,authStorage,authStorageKey};
   client.auth.onAuthStateChange((event)=>{if(event==='PASSWORD_RECOVERY'){cloud.recovery=true;setTimeout(()=>document.getElementById('cloudButton')?.click(),100);}if(event==='SIGNED_OUT'&&cloud.user){location.reload();}});
   if(error){cloud.error=error;return cloud;}
   if(!cloud.user)return cloud;
@@ -70,10 +80,12 @@ window.CicloCloud={
   $('cloudButton').onclick=()=>{$('cloudError').hidden=true;cloud.renderStatus();$('cloudDialog').showModal();};
   const err=e=>{$('cloudError').textContent=cloudErrorText(e);$('cloudError').hidden=false;};
   const run=async fn=>{const buttons=[...$('cloudDialog').querySelectorAll('button')];buttons.forEach(b=>b.disabled=true);$('cloudError').hidden=true;cloud.notice='';$('cloudMessage').textContent='Aguarde…';try{await fn();}catch(e){$('cloudMessage').textContent='';err(e);}finally{buttons.forEach(b=>b.disabled=false);$('cloudPassword').value='';}};
-  $('cloudLoginForm').onsubmit=e=>{e.preventDefault();run(async()=>{const {error}=await cloud.client.auth.signInWithPassword({email:$('cloudEmail').value.trim(),password:$('cloudPassword').value});if(error)throw error;location.reload();});};
+  const finishLogin=async data=>{if(!data?.session?.user)throw Error('O servidor não retornou uma sessão de acesso. Tente entrar novamente.');if(cloud.authStorage){let saved;try{saved=JSON.parse(await cloud.authStorage.getItem(cloud.authStorageKey));}catch{}if(saved?.user?.id!==data.session.user.id)throw Error('O navegador não manteve a sessão de acesso. Seus estudos continuam preservados.');}if(window.PlatformCycleAccess){const access=await PlatformCycleAccess.check(cloud.client,data.session.user);if(!access.allowed)throw Error(access.message||'Esta conta não tem acesso ao Planejamento.');}location.reload();};
+  $('cloudLoginForm').onsubmit=e=>{e.preventDefault();run(async()=>{const {data,error}=await cloud.client.auth.signInWithPassword({email:$('cloudEmail').value.trim(),password:$('cloudPassword').value});if(error)throw error;await finishLogin(data);});};
   $('cloudSignUp').onclick=()=>{if(!$('cloudLoginForm').reportValidity())return;run(async()=>{const {data,error}=await cloud.client.auth.signUp({email:$('cloudEmail').value.trim(),password:$('cloudPassword').value,options:{emailRedirectTo:new URL('./',location.href).href}});if(error)throw error;if(data.session){location.reload();return;}cloud.notice='Confira seu e-mail para confirmar o cadastro. Verifique também a pasta de spam. Depois de confirmar, volte aqui e clique em Entrar na nuvem.';$('cloudMessage').textContent=cloud.notice;$('cloudMessage').scrollIntoView?.({block:'nearest'});});};
   $('cloudReset').onclick=()=>run(async()=>{const email=$('cloudEmail').value.trim();if(!email)throw new Error('Informe seu e-mail primeiro.');const {error}=await cloud.client.auth.resetPasswordForEmail(email,{redirectTo:new URL('./',location.href).href});if(error)throw error;$('cloudMessage').textContent='Se houver uma conta, você receberá as instruções por e-mail.';});
-  if(window.StudyAuth&&!cloud.user)StudyAuth.mount($('cloudLoginForm'),{product:'Planejamento',client:cloud.client,feedback:(message,error)=>{cloud.notice=error?'':message;$('cloudMessage').textContent=error?'':message;$('cloudError').hidden=!error;$('cloudError').textContent=error?message:''},success:()=>location.reload()});
+  if(window.StudyAuth&&!cloud.user)StudyAuth.mount($('cloudLoginForm'),{product:'Planejamento',client:cloud.client,feedback:(message,error)=>{cloud.notice=error?'':message;$('cloudMessage').textContent=error?'':message;$('cloudError').hidden=!error;$('cloudError').textContent=error?message:''},success:finishLogin});
+  cloud.renderStatus();
   $('cloudNewPasswordForm').onsubmit=e=>{e.preventDefault();run(async()=>{const {error}=await cloud.client.auth.updateUser({password:$('cloudNewPassword').value});if(error)throw error;$('cloudNewPassword').value='';cloud.recovery=false;history.replaceState(null,'',location.pathname);cloud.renderStatus();$('cloudMessage').textContent='Senha atualizada.';});};
   $('cloudSaveNow').onclick=()=>run(async()=>{await (cloud.retrySync?.()||cloud.sync?.flush());if(cloud.sync?.blocked)throw new Error('Não foi possível sincronizar agora. O aplicativo tentará novamente automaticamente.');if(cloud.sync?.pending)throw new Error(cloud.error?cloudErrorText(cloud.error):'Alterações preservadas neste dispositivo. O envio será retomado automaticamente.');});
   $('cloudExport').onclick=()=>hooks.export();
