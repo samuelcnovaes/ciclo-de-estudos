@@ -287,7 +287,7 @@
    if(!questionErrorAlerts().some(alert=>alert.subjectId===subjectId))return '';
    const ids=new Set(notebooks().filter(book=>book.subjectId===subjectId&&(book.course||'Cadernos de questões')===course).map(book=>book.id));
    const balance=questionPendingErrors(subjectId,course),pending=balance?.pending??questionMaterialTotals(subjectId,course,ids).wrong;
-   if(!pending)return '';
+   if(pending<questionErrorThreshold())return '';
    return `<aside class="question-pending-error-notice" role="note" aria-label="Erros pendentes deste caderno"><strong>Revise os erros pendentes antes de continuar</strong><span>Você tem <b>${Number(pending)||0} ${pending===1?'erro pendente':'erros pendentes'}</b> neste caderno. Resolva essas questões antes de avançar nos tópicos.</span></aside>`;
   }
   const questionEditDialog=document.createElement('dialog');questionEditDialog.id='questionCourseEditDialog';questionEditDialog.className='theory-dialog';questionEditDialog.innerHTML='<div class="dialog-head"><h2>Editar caderno</h2><button type="button" data-close="questionCourseEditDialog" aria-label="Fechar">✕</button></div><p id="questionCourseEditName"></p><div class="actions" style="flex-wrap:wrap"><button type="button" id="questionCourseEditMaterial">Editar curso/material e link</button><button type="button" id="questionCourseEditTopics">Editar tópicos · colar novamente</button></div>';document.body.append(questionEditDialog);
